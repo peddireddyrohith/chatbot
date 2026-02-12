@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simple Chat UI</title>
+
+  <!-- Socket.io CDN -->
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f4f4;
+      display: flex;
+      justify-content: center;
+      padding-top: 40px;
+    }
+
+    .chat-container {
+      width: 400px;
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+      overflow: hidden;
+    }
+
+    .chat-header {
+      background: #007bff;
+      color: white;
+      padding: 15px;
+      text-align: center;
+      font-weight: bold;
+    }
+
+    .user-setup {
+      padding: 10px;
+      border-bottom: 1px solid #ddd;
+    }
+
+    .user-setup input {
+      width: 48%;
+      padding: 5px;
+      margin-bottom: 5px;
+    }
+
+    .chat-messages {
+      height: 250px;
+      overflow-y: auto;
+      padding: 10px;
+      border-bottom: 1px solid #ddd;
+    }
+
+    .chat-input {
+      display: flex;
+      padding: 10px;
+    }
+
+    .chat-input input {
+      flex: 1;
+      padding: 8px;
+    }
+
+    .chat-input button {
+      padding: 8px 12px;
+      margin-left: 5px;
+    }
+
+    button {
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<div class="chat-container">
+  <div class="chat-header">Simple Chat</div>
+
+  <div class="user-setup">
+    <input type="text" id="sender" placeholder="Sender ID" />
+    <input type="text" id="receiver" placeholder="Receiver ID" />
+    <button onclick="connectSocket()">Connect</button>
+  </div>
+
+  <div class="chat-messages" id="messages"></div>
+
+  <div class="chat-input">
+    <input type="text" id="messageInput" placeholder="Type a message..." />
+    <button onclick="sendMessage()">Send</button>
+  </div>
+</div>
+
+<script>
+  const API_URL = "http://localhost:5000/api/chat/send";
+  const SOCKET_URL = "http://localhost:5000";
+
+  let socket = null;
+
+  function connectSocket() {
+    const sender = document.getElementById("sender").value.trim();
+
+    if (!sender) {
+      alert("Enter Sender ID");
+      return;
+    }
+
+    // Prevent multiple connections
+    if (socket && socket.connected) {
+      alert("Already connected");
+      return;
+    }
+
+    socket = io(SOCKET_URL);
+
+    socket.on("connect", () => {
+      console.log("Socket connected:", socket.id);
+
+      // IMPORTANT: Register user in backend
+      socket.emit("join", sender);
+
+      alert("Connected as " + sender);
+    });
+
+    // Must match backend event name EXACTLY
+    socket.on("new_message", (data) => {
+      console.log("Received:", data);
+      displayMessage(data.message);
+    });
+
+    socket.on("disconnect", () => {
+      console.log("Socket disconnected");
+    });
+  }
+
+  async function sendMessage() {
+    const sender = document.getElementById("sender").value.trim();
+    const receiver = document.getElementById("receiver").value.trim();
+    const message = document.getElementById("messageInput").value.trim();
+
+    if (!sender || !receiver || !message) {
+      alert("Fill all fields");
+      return;
+    }
+
+    try {
+      await fetch(API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          sender,
+          receiver,
+          message,
+        }),
+      });
+
+      // Show message instantly on sender side
+      displayMessage(message);
+
+      document.getElementById("messageInput").value = "";
+    } catch (error) {
+      console.error("Send error:", error);
+    }
+  }
+
+  function displayMessage(msg) {
+    const messagesDiv = document.getElementById("messages");
+
+    const newMsg = document.createElement("div");
+    newMsg.textContent = msg;
+    newMsg.style.marginBottom = "5px";
+
+    messagesDiv.appendChild(newMsg);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  }
+</script>
+
+</body>
+</html>
